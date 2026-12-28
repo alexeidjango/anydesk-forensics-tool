@@ -46,21 +46,43 @@ def _short(name: str) -> str:
 
 
 def empty_logs(evidence: Evidence, show) -> list[Flag]:
-    found = []
-    for folder, main_log in FOLDERS.items():
-        files = _anydesk_items(evidence, folder)
-        # the portable version has no service, so it has no service log either
-        expected = files and (main_log == SESSION_LOG or "service.conf" in files)
-        if expected and main_log not in files:
-            found.append(f"{main_log} is missing although other AnyDesk files exist in the same folder")
-        for name, item in files.items():
-            if name in (main_log, *SHORT_LOGS) and item["size"] == 0:
-                found.append(f"{name} exists but is empty, last modified {show(parse_iso(item['modified']))}")
+    folders = {folder: _anydesk_items(evidence, folder) for folder in FOLDERS}
+    if any(folders.values()):
+        found = [text for folder, files in folders.items() for text in _empty_or_missing(evidence, folder, files, show)]
+    else:
+        ran = any(e.kind in ("run", "presence") for e in evidence.events)
+        found = ["no AnyDesk file was found, although other sources show that AnyDesk was on this computer"
+                 ] if ran and not _not_collected(evidence, "") else []
     if not found:
         return []
     return [Flag("F1", "HIGH", "AnyDesk log missing or empty", "; ".join(found),
-                 "The log was possibly wiped. The modified time is then the possible time of the wipe.",
-                 "AnyDesk was uninstalled, or reinstalled and not used since.")]
+                 "The log was possibly wiped. If a modified time is shown, it is the possible time of the wipe.",
+                 "AnyDesk was uninstalled, or reinstalled and not used since, or another Windows user used it.")]
+
+
+def _empty_or_missing(evidence: Evidence, folder: str, files: dict[str, dict], show) -> list[str]:
+    found = []
+    main_log = FOLDERS[folder]
+    # the portable version has no service, so it has no service log either
+    expected = files and (main_log == SESSION_LOG or "service.conf" in files)
+    if expected and main_log not in files and not _not_collected(evidence, main_log):
+        found.append(f"{main_log} is missing although other AnyDesk files exist in the same folder")
+    if folder == "appdata" and not files and any(e.source == "Registry UserAssist" for e in evidence.events):
+        found.append("this user started AnyDesk, but has no AnyDesk folder")
+    for name, item in files.items():
+        trace = evidence.traces.get(f"{folder}/{name}")
+        no_text = item["path"] in evidence.blank or (name == main_log and trace is not None and not trace.lines)
+        if name in (main_log, *SHORT_LOGS) and (item["size"] == 0 or no_text):
+            state = "is empty" if item["size"] == 0 else "has no readable line"
+            found.append(f"{name} exists but {state}, last modified {show(parse_iso(item['modified']))}")
+    return found
+
+
+def _not_collected(evidence: Evidence, name: str) -> bool:
+    """Was this log (or, without a name, any AnyDesk file) there, but could not be copied?"""
+    endings = (name,) if name else (".trace", ".old", ".txt", ".conf")
+    return any(s["source"] == "AnyDesk logs and settings" or s["source"].replace("\\", "/").split("/")[-1].endswith(endings)
+               for s in evidence.skipped)
 
 
 def late_start(evidence: Evidence, incidents: list[Incident], show) -> list[Flag]:
@@ -138,7 +160,7 @@ def no_end(evidence: Evidence, show) -> list[Flag]:
 
 def silence(evidence: Evidence, show) -> list[Flag]:
     """The service writes regularly while the computer is on. A long gap needs a reason, e.g. sleep."""
-    system_log_missing = any("System event log" in s["source"] for s in evidence.skipped)
+    system_log = [e.time for e in evidence.events if e.source.startswith("System log")]
     power = [e.time for e in evidence.events if e.kind == "power"]
     flags = []
     for name, trace in evidence.traces.items():
@@ -147,10 +169,11 @@ def silence(evidence: Evidence, show) -> list[Flag]:
         for a, b in zip(trace.lines, trace.lines[1:]):
             if b.time - a.time <= SILENCE or a.pid != b.pid or any(a.time < p < b.time for p in power):
                 continue  # short gap, service restarted, or the computer slept
-            flags.append(Flag("F6", "INFO" if system_log_missing else "MEDIUM", "Long silence in the service log",
+            unknown = not system_log or min(system_log) > a.time
+            flags.append(Flag("F6", "INFO" if unknown else "MEDIUM", "Long silence in the service log",
                               f"{_short(name)} has nothing between {show(a.time)} and {show(b.time)}"
-                              + (". The Windows System log was not collected, so sleep cannot be checked."
-                                 if system_log_missing else ", and Windows recorded no sleep or shutdown."),
+                              + (". No Windows System events are available for that time, so sleep cannot be checked."
+                                 if unknown else ", and Windows recorded no sleep or shutdown."),
                               "Lines were possibly deleted.", "The service had nothing to write.", a.time))
     return flags
 

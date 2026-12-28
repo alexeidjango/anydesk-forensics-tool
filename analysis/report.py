@@ -18,7 +18,7 @@ REMINDER = """   Written by the investigator, not by the tool. The conclusion mu
    Name, date, signature: _______________________________________________________________"""
 LIMITS = [
     "Memory (RAM) was not collected, so data that exists only while AnyDesk runs is missing.",
-    "AnyDesk's logs are plain text and can be edited by any user of the computer.",
+    "AnyDesk's logs are plain text, so they are easy to edit or delete.",
     "A matching hash shows that the data did not change after acquisition, not that it was true before it.",
     "An AnyDesk ID identifies a program on a computer, not a person.",
     "A file transfer record does not show whether the file was opened.",
@@ -31,6 +31,7 @@ LIMITS = [
 class Report:
     def __init__(self, evidence: Evidence, incidents: list[Incident], verification: Verification, custody: list[dict]):
         self.evidence = evidence
+        self.windows = incidents  # only the real ones; they decide which browser events may be shown
         self.incidents = incidents or [Incident("All recorded activity", None, None)]
         self.verification = verification
         self.custody = custody
@@ -94,8 +95,7 @@ class Report:
                  "   read from the running system. The method for every file is in section 10 and in custody.xlsx.",
                  "   Collected: " + ", ".join(f"{name} ({n} files)" for name, n in kinds.items()))
         self.add(*[f"   Skipped: {s['source']} - {s['reason']}" for s in self.evidence.skipped])
-        changed = [i["path"] for i in self.evidence.items if i.get("note")]
-        self.add(*[f"   Note: {path} was changing during the copy (live system)" for path in changed])
+        self.add(*[f"   Note: {i['path']}: {i['note']}" for i in self.evidence.items if i.get("note")])
         self.add(*[f"   Note: {note}" for note in self.evidence.notes])
 
     def _sessions(self) -> None:
@@ -128,7 +128,7 @@ class Report:
             level = correlate.anchor_level(self.evidence, incident)
             self.add(f"   INCIDENT: {incident.label}   window {self.show(incident.start)} - {self.show(incident.end)}",
                      f"   Anchor: Level {level}. {correlate.ANCHORS[level]}")
-            events, hidden = correlate.window_timeline(self.evidence, incident)
+            events, hidden = correlate.window_timeline(self.evidence, incident, self.windows)
             for e in events:
                 active = "".join(f"S{s.number} " for s in self.evidence.sessions
                                  if s.start <= e.time <= correlate.last_moment(s))
@@ -183,11 +183,13 @@ class Report:
 
 def integrity_section(verification: Verification) -> list[str]:
     good = sum(c.match for c in verification.checks)
+    success = ("OK, matches package.sha256 and the typed handwritten hash" if verification.typed else
+               "OK, matches package.sha256. Not compared with the handwritten hash (option --hash)")
     lines = ["", "2. INTEGRITY AND CHAIN OF CUSTODY",
              f"   package.zip SHA-256 expected: {verification.expected or 'missing'}",
              f"   package.zip SHA-256 now:      {verification.actual or 'missing'}",
              f"   Files that match the manifest: {good} of {len(verification.checks)}",
-             f"   Result: {'OK, the package was not changed' if verification.ok else 'FAILED'}"]
+             f"   Result: {success if verification.ok else 'FAILED'}"]
     return lines + [f"     - {problem}" for problem in verification.problems]
 
 
@@ -196,7 +198,7 @@ def write_csv(path: Path, report: Report, mask) -> None:
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         writer.writerow(["time", "utc", "session", "kind", "text", "source"])
-        for e in correlate.full_timeline(report.evidence, report.incidents if report.evidence.case["scope"]["incidents"] else []):
+        for e in correlate.full_timeline(report.evidence, report.windows):
             sessions = " ".join(f"S{s.number}" for s in report.evidence.sessions
                                 if s.start <= e.time <= correlate.last_moment(s))
             writer.writerow([report.show(e.time, e.precise), e.time.strftime("%Y-%m-%dT%H:%M:%SZ"), sessions, e.kind,

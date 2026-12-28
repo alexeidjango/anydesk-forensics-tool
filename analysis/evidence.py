@@ -16,10 +16,11 @@ DAMAGED = (OSError, ValueError, KeyError, TypeError, AttributeError, ET.ParseErr
 def load(work_dir: Path) -> Evidence:
     manifest = read_json(work_dir / MANIFEST)
     evidence = Evidence(case=read_json(work_dir / CASE), items=manifest["items"], skipped=manifest["skipped"])
-    for item in evidence.items:
+    opened: dict[str, dict] = {}  # sessions that continue from ad.trace.old in ad.trace, so .old files are read first
+    for item in sorted(evidence.items, key=lambda i: not i["path"].endswith(".old")):
         path = work_dir / item["path"]
         try:
-            _load_file(evidence, path, item["path"].removeprefix("evidence/"))
+            _load_file(evidence, path, item["path"].removeprefix("evidence/"), opened)
         except DAMAGED as error:
             evidence.notes.append(f"{item['path']} could not be read ({type(error).__name__}: {error})")
     evidence.events += _file_dates(evidence.items)
@@ -30,10 +31,10 @@ def load(work_dir: Path) -> Evidence:
     return evidence
 
 
-def _load_file(evidence: Evidence, path: Path, name: str) -> None:
+def _load_file(evidence: Evidence, path: Path, name: str, opened: dict) -> None:
     """Choose the parser by the place of the file in the package."""
     if name.startswith("anydesk/"):
-        _load_anydesk(evidence, path, name.removeprefix("anydesk/"))
+        _load_anydesk(evidence, path, name.removeprefix("anydesk/"), opened)
     elif name.startswith("eventlogs/derived/"):
         evidence.events += eventlogs.parse(path, path.stem)
     elif name.startswith("prefetch/derived/"):
@@ -44,12 +45,12 @@ def _load_file(evidence: Evidence, path: Path, name: str) -> None:
         evidence.events += browser.parse(path, "/".join(name.split("/")[1:3]))
 
 
-def _load_anydesk(evidence: Evidence, path: Path, name: str) -> None:
+def _load_anydesk(evidence: Evidence, path: Path, name: str, opened: dict) -> None:
     unreadable = 0
     if ".trace" in path.name:
         trace = anydesk_logs.parse_trace(path, name)
         evidence.traces[name] = trace
-        evidence.sessions += anydesk_logs.extract_sessions(trace)
+        evidence.sessions += anydesk_logs.extract_sessions(trace, opened.setdefault(name.removesuffix(".old"), {}))
         evidence.events += anydesk_logs.extract_transfers(trace)
         unreadable = trace.unreadable
     elif path.name == "connection_trace.txt":
@@ -58,6 +59,8 @@ def _load_anydesk(evidence: Evidence, path: Path, name: str) -> None:
     elif path.name == "file_transfer_trace.txt":
         events, unreadable = connection_logs.parse_transfers(path, name)
         evidence.events += events
+    if path.name in connection_logs.FILES and not connection_logs.read_lines(path):
+        evidence.blank.append(f"evidence/anydesk/{name}")
     if unreadable:
         evidence.notes.append(f"{name}: {unreadable} lines were not understood and are not in the timeline")
 

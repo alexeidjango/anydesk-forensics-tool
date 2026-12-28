@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from analysis import correlate, evidence as evidence_loader
-from analysis.masking import Masker
+from analysis.masking import Masker, hide_people
 from analysis.model import Evidence, Incident
 from analysis.report import Report, integrity_section, write_csv
 from common import custody, package
@@ -41,9 +41,17 @@ def choose_incidents(evidence: Evidence, args) -> list[Incident]:
             for i in evidence.case["scope"]["incidents"]]
 
 
+def custody_entries(case_dir: Path) -> list[dict] | None:
+    """None if custody.json is missing or damaged."""
+    try:
+        return custody.load(case_dir)["entries"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def add_custody(case_dir: Path, args, action: str, result: package.Verification, note: str) -> None:
-    if not (case_dir / custody.RECORD).is_file():
-        print(f"  {custody.RECORD} is missing, so this step is not recorded in the chain of custody.")
+    if custody_entries(case_dir) is None:
+        print(f"  {custody.RECORD} is missing or damaged, so this step is not recorded in the chain of custody.")
         return
     custody.add_entry(case_dir, person=args.person, role=args.role, action=action, item=package.PACKAGE,
                       location=platform.node(), size=(case_dir / package.PACKAGE).stat().st_size,
@@ -56,7 +64,9 @@ def analyse(case_dir: Path, work_dir: Path, args) -> int:
     if not (case_dir / package.PACKAGE).is_file():
         print(f"  {package.PACKAGE} was not found in {case_dir}")
         return 2
-    if (case_dir / custody.RECORD).is_file():
+    entries = custody_entries(case_dir)
+    if entries is not None:
+        package.compare_with_custody(result, entries)
         custody.set_checks(case_dir, result.checks)
     add_custody(case_dir, args, "received and verified", result, "Integrity check: " + ("OK" if result.ok else "FAILED"))
     output = case_dir / f"analysis-{datetime.now():%Y-%m-%d-%H%M%S-%f}"
@@ -87,9 +97,11 @@ def analyse(case_dir: Path, work_dir: Path, args) -> int:
     print(f"  Sessions: {len(evidence.sessions)}, other events: {len(evidence.events)}")
 
     print("[5/5] Checks and report")
-    entries = custody.load(case_dir)["entries"] if (case_dir / custody.RECORD).is_file() else []
-    report = Report(evidence, incidents, result, entries)
+    entries = custody_entries(case_dir) or []
     mask = Masker(evidence).apply if args.mask else (lambda text: text)
+    if args.mask:
+        hide_people(evidence.case, incidents, entries)
+    report = Report(evidence, incidents, result, entries)
     (output / "report.txt").write_text(mask(report.render()), encoding="utf-8")
     write_csv(output / "timeline.csv", report, mask)
     add_custody(case_dir, args, "analysed", result, f"Report in {output.name}. The package was not changed.")
@@ -100,9 +112,10 @@ def analyse(case_dir: Path, work_dir: Path, args) -> int:
 def main(argv=None) -> int:
     args = read_arguments(argv)
     try:
-        for text, end in ((args.start, False), (args.end, True)):
-            if text:
-                parse_local(text, end)
+        start = parse_local(args.start) if args.start else None
+        end = parse_local(args.end, True) if args.end else None
+        if start and end and end < start:
+            raise ValueError("--to is before --from")
     except ValueError as error:
         print(f"{error}. Use 2026-12-20 or '2026-12-20 15:00'.")
         return 2

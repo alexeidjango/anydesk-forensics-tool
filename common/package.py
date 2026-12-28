@@ -55,6 +55,7 @@ class Check:
 @dataclass
 class Verification:
     package_ok: bool = False
+    typed: bool = False  # was the handwritten hash compared too?
     expected: str = ""
     actual: str = ""
     checks: list[Check] = field(default_factory=list)
@@ -104,6 +105,7 @@ def verify(case_dir: Path, work_dir: Path, written_hash: str | None = None) -> V
     result.package_ok = result.expected == result.actual
     if result.expected and not result.package_ok:
         result.problems.append(f"{PACKAGE} does not match {SEAL}")
+    result.typed = bool(written_hash)
     if written_hash and written_hash.strip().lower() != result.actual:
         result.package_ok = False
         result.problems.append(f"{PACKAGE} does not match the hash typed by the operator")
@@ -117,6 +119,14 @@ def verify(case_dir: Path, work_dir: Path, written_hash: str | None = None) -> V
         return result
     _check_files(work_dir, items, result)
     return result
+
+
+def compare_with_custody(result: Verification, entries: list[dict]) -> None:
+    """The first custody entry holds the hash from the acquisition. package.sha256 alone is easy to replace."""
+    acquired = next((e["sha256"] for e in entries if e["action"] == "acquired"), None)
+    if acquired and result.actual and acquired != result.actual:
+        result.package_ok = False
+        result.problems.append(f"{PACKAGE} does not match the hash in the chain of custody")
 
 
 def _check_files(work_dir: Path, items: list[Item], result: Verification) -> None:

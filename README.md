@@ -67,7 +67,8 @@ Originals are kept so that anybody can repeat our steps or use other tools on th
 - **Saved passwords, cookies, AnyDesk chat and thumbnails.** Private data that is not needed here.
 - **Memory (RAM).** It is outside the scope of this version.
 
-The package still holds personal data, such as the full browser history. Keep it safe.
+The package still holds personal data, such as the full browser history. AnyDesk's settings files (`*.conf`) are copied whole and
+can contain keys and a password hash of AnyDesk itself. Keep the package safe.
 
 ## Case folder
 
@@ -88,7 +89,8 @@ paper. Check it with `--hash`. To add a handover by hand, run `python3 custody.p
 python3 analyze.py CASE-1 [--mask] [--known "111222333=IT support"] [--from TIME] [--to TIME] [--hash SHA256] [--force]
 ```
 
-`--mask` hides IDs, names, addresses and file names, so that the report can be shown to others.
+`--mask` hides IDs, names, addresses and file names, so that the report can be shown to others. Read the masked report before you
+share it: no filter is perfect.
 
 **The time anchor.** The incident window comes from the victim's statement, so it is a claim. The anchor is the best evidence we
 have for the time:

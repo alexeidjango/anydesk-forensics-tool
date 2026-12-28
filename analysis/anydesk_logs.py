@@ -31,16 +31,23 @@ def parse_trace(path: Path, name: str) -> Trace:
                 trace.unreadable += 1
             continue
         time, pid, component, message = match.groups()
-        moment = datetime.strptime(time, "%Y-%m-%d %H:%M:%S.%f").replace(tzinfo=timezone.utc)
+        try:
+            moment = datetime.strptime(time, "%Y-%m-%d %H:%M:%S.%f").replace(tzinfo=timezone.utc)
+        except ValueError:  # an impossible date, e.g. month 13
+            trace.unreadable += 1
+            continue
         trace.lines.append(TraceLine(number, moment, int(pid), component, message.strip()))
         trace.has_startup = trace.has_startup or message.strip() == STARTUP
     return trace
 
 
-def extract_sessions(trace: Trace) -> list[Session]:
-    """A session belongs to one AnyDesk process, so lines are connected through the process number (pid)."""
+def extract_sessions(trace: Trace, open_sessions: dict[int, Session] | None = None) -> list[Session]:
+    """A session belongs to one AnyDesk process, so lines are connected through the process number (pid).
+
+    'open_sessions' carries sessions over from the older part of the same log (.trace.old).
+    """
     sessions: list[Session] = []
-    open_sessions: dict[int, Session] = {}
+    open_sessions = {} if open_sessions is None else open_sessions
     called: list[tuple[datetime, str]] = []  # IDs this computer tried to reach
     for line in trace.lines:
         outgoing = OUTGOING.search(line.message)

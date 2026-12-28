@@ -4,8 +4,8 @@ The tool does not choose between the explanations. The conclusion is written by 
 """
 from dataclasses import dataclass
 
-from .checks import SESSION_LOG, utc_text
-from .correlate import id_note, in_window, position
+from .checks import utc_text
+from .correlate import SIGNS, id_note, in_window, position
 from .model import Event, Evidence, Incident, Session
 
 INCOMING = [
@@ -16,6 +16,10 @@ INCOMING = [
 OUTGOING = [
     ("The user connected to another computer for work.", "Ask the user, and find out who owns the ID."),
     ("Somebody else used this computer.", "Who had physical access at that time; Windows logons."),
+]
+REJECTED = [
+    ("Somebody tried to connect and was refused.", "Ask the user, and find out who owns the ID."),
+    ("A later request from the same person was accepted.", "Compare with the other sessions and the user's statement."),
 ]
 TRANSFER = [
     ("The user expected the file.", "Ask the user what was agreed."),
@@ -56,8 +60,8 @@ def build(evidence: Evidence, incident: Incident, show=utc_text) -> list[Finding
             findings.append(_transfers(session))
     attached = [id(e) for s in evidence.sessions for e in s.second_log + s.transfers + s.confirmations]
     loose = [e for e in in_window(evidence, incident, "connection", "transfer") if id(e) not in attached]
-    findings += [Finding(f"A connection or transfer is recorded at {show(event.time)}, without a matching entry in "
-                         f"{SESSION_LOG}: {event.text}.", [event.source], "None.", NO_SESSION) for event in loose]
+    findings += [Finding(f"A connection or transfer is recorded at {show(event.time)}, without a matching session: "
+                         f"{event.text}.", [event.source], "None.", NO_SESSION) for event in loose]
     runs = [e for e in in_window(evidence, incident, "run") if id(e) not in attached]
     if runs:
         findings.append(_runs(runs, show))
@@ -71,7 +75,11 @@ def _session(evidence: Evidence, session: Session, show) -> Finding:
     note = id_note(evidence, session.remote_id)
     text = (f"S{session.number}: the logs record an {session.direction} session with ID {session.remote_id or 'unknown'}"
             f"{f' ({note})' if note else ''}, from {show(session.start)} {end}.")
-    if session.accepted:
+    explanations = INCOMING if session.direction == "incoming" else OUTGOING
+    if session.accepted and session.accepted.upper() == "REJECTED":
+        text += " The request was rejected."
+        explanations = REJECTED
+    elif session.accepted:
         text += f" Accepted by: {session.accepted}."
     if session.ambiguous:
         text += " Another session overlaps it, so events in that time cannot be assigned to one of them."
@@ -80,7 +88,7 @@ def _session(evidence: Evidence, session: Session, show) -> Finding:
     else:
         confirmation = "No independent confirmation outside AnyDesk's own logs."
     sources = [session.source] + [e.source for e in session.second_log]
-    return Finding(text, sources, confirmation, INCOMING if session.direction == "incoming" else OUTGOING)
+    return Finding(text, sources, confirmation, explanations)
 
 
 def _transfers(session: Session) -> Finding:
@@ -96,7 +104,7 @@ def _runs(runs: list[Event], show) -> Finding:
 
 
 def _nothing(evidence: Evidence, show) -> Finding:
-    signs = [e for e in evidence.events if e.kind in ("presence", "run", "connection", "transfer")]
+    signs = [e for e in evidence.events if e.kind in SIGNS]
     if signs:
         return Finding(f"AnyDesk was present on the computer (first sign {show(signs[0].time)}, last sign "
                        f"{show(signs[-1].time)}), but no activity is recorded in this window.",

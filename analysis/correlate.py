@@ -5,6 +5,7 @@ from .model import Event, Evidence, Incident, Session
 
 TOLERANCE = timedelta(minutes=2)   # AnyDesk writes with a delay, and its short logs store only minutes
 NEAR = timedelta(minutes=30)       # context events are shown only this close to AnyDesk activity
+SIGNS = ("presence", "run", "connection", "rejected", "transfer")  # AnyDesk was on the computer
 CONTEXT = ("logon", "power", "clock", "service", "application", "browser")
 
 ANCHORS = {
@@ -25,15 +26,24 @@ def confirm_sessions(evidence: Evidence) -> None:
     for session in evidence.sessions:
         for event in evidence.events:
             near_start = abs(event.time - session.start) <= TOLERANCE
-            if event.kind == "connection" and near_start and _same_connection(event, session):
+            during = session.start - TOLERANCE <= event.time <= last_moment(session) + TOLERANCE
+            if event.kind in ("connection", "rejected") and during and _same_connection(event, session):
                 session.second_log.append(event)
                 session.accepted = event.data["accepted"]
             elif event.kind == "run" and near_start:
                 session.confirmations.append(event)
-            elif event.kind == "transfer" and session.start - TOLERANCE <= event.time <= last_moment(session) + TOLERANCE:
+            elif event.kind == "transfer" and (during or session.start <= event.time < _open_until(evidence, session)):
                 session.transfers.append(event)
         session.ambiguous = any(other is not session and other.start <= last_moment(session)
                                 and session.start <= last_moment(other) for other in evidence.sessions)
+
+
+def _open_until(evidence: Evidence, session: Session) -> datetime:
+    """A session without a recorded end can last until the next session or until its log stops."""
+    trace = evidence.traces.get(session.source.split(":")[0])
+    if session.end or not trace or not trace.lines:
+        return session.start
+    return min([trace.lines[-1].time] + [s.start for s in evidence.sessions if s.start > session.start])
 
 
 def _same_connection(event: Event, session: Session) -> bool:
@@ -62,7 +72,7 @@ def anchor_level(evidence: Evidence, incident: Incident) -> int:
         return 2
     if in_window(evidence, incident, "run"):
         return 3
-    if any(e.kind in ("presence", "run", "connection", "transfer") for e in evidence.events) or evidence.sessions:
+    if any(e.kind in SIGNS for e in evidence.events) or evidence.sessions:
         return 4
     return 5
 
@@ -99,9 +109,9 @@ def full_timeline(evidence: Evidence, incidents: list[Incident]) -> list[Event]:
     return sorted(events, key=lambda e: e.time)
 
 
-def window_timeline(evidence: Evidence, incident: Incident) -> tuple[list[Event], int]:
+def window_timeline(evidence: Evidence, incident: Incident, windows: list[Incident]) -> tuple[list[Event], int]:
     """Events for the report, and how many context events were left out because nothing of AnyDesk is near them."""
-    events = [e for e in full_timeline(evidence, [incident]) if incident.contains(e.time)]
+    events = [e for e in full_timeline(evidence, windows) if incident.contains(e.time)]
     activity = [e.time for e in events if e.kind not in CONTEXT or e.data.get("related")]
     shown = [e for e in events if e.kind not in CONTEXT or e.data.get("related")
              or any(abs(e.time - moment) <= NEAR for moment in activity)]

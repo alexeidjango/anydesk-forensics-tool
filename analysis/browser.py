@@ -15,7 +15,10 @@ DOWNLOADS = "SELECT start_time, tab_url, target_path FROM downloads"
 
 
 def is_anydesk(url: str) -> bool:
-    host = urlsplit(url).hostname or ""
+    try:
+        host = urlsplit(url).hostname or ""
+    except ValueError:  # a malformed address
+        return False
     return host == "anydesk.com" or host.endswith(".anydesk.com")
 
 

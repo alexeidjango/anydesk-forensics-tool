@@ -7,7 +7,7 @@ from datetime import datetime
 class Event:
     """One thing that happened, from any source.
 
-    Kinds: session_start, session_end, connection, transfer, run (AnyDesk was started), presence (AnyDesk existed),
+    Kinds: session_start, session_end, connection, rejected (a refused request), transfer, run (AnyDesk was started), presence (AnyDesk existed),
     logon, power, clock, service, log_cleared, application, browser.
     """
     time: datetime
@@ -86,3 +86,4 @@ class Evidence:
     sessions: list[Session] = field(default_factory=list)
     events: list[Event] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)      # problems met while reading
+    blank: list[str] = field(default_factory=list)      # short AnyDesk logs without any text

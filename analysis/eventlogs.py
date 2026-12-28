@@ -17,6 +17,8 @@ SIMPLE = {
     ("Microsoft-Windows-Power-Troubleshooter", 1): ("power", "Computer woke up"),
     ("Microsoft-Windows-Kernel-Power", 42): ("power", "Computer went to sleep"),
     ("Microsoft-Windows-Kernel-Power", 107): ("power", "Computer resumed from sleep"),
+    ("Microsoft-Windows-Kernel-Power", 506): ("power", "Computer went to standby"),
+    ("Microsoft-Windows-Kernel-Power", 507): ("power", "Computer left standby"),
     ("EventLog", 6005): ("power", "Windows started"),
     ("EventLog", 6006): ("power", "Windows was shut down"),
     ("EventLog", 6008): ("power", "The previous shutdown was unexpected"),

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .model import Event
 
+FILES = ("connection_trace.txt", "file_transfer_trace.txt")
 # Incoming    2026-12-18, 10:12    User        Alias        123456789
 CONNECTION = re.compile(r"^\s*(Incoming|Outgoing)\s+(\d{4}-\d{2}-\d{2}, \d{2}:\d{2})\s+(\S+)\s+(.*?)\s{2,}(\d+)\s*$")
 TIME = re.compile(r"\d{4}-\d{2}-\d{2}, \d{2}:\d{2}")
@@ -30,9 +31,11 @@ def parse_connections(path: Path, source: str) -> tuple[list[Event], int]:
             unreadable += 1
             continue
         direction, time, accepted, alias, remote_id = match.groups()
+        rejected = accepted.upper() == "REJECTED"
+        answer = "request rejected" if rejected else f"accepted by: {accepted}"
         data = {"direction": direction.lower(), "accepted": accepted, "alias": alias, "remote_id": remote_id}
-        events.append(Event(_time(time), f"{direction} connection, ID {remote_id} ({alias}), accepted by: {accepted}",
-                            f"{source}:{number}", "connection", data, precise=False))
+        events.append(Event(_time(time), f"{direction} connection, ID {remote_id} ({alias}), {answer}",
+                            f"{source}:{number}", "rejected" if rejected else "connection", data, precise=False))
     return events, unreadable
 
 
