@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+# real cases and the portable Python never go into the repository
+cases/
+python/
