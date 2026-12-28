@@ -3,3 +3,5 @@ __pycache__/
 # real cases and the portable Python never go into the repository
 cases/
 python/
+# results of the analyzer
+analysis-*/

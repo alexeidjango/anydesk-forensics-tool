@@ -36,6 +36,8 @@ class Masker:
         self._add(accounts, "ACCOUNT")
         self._add([evidence.case.get("system", {}).get("computer")], "COMPUTER")
         self._add(texts, "DETAILS")
+        # longer values first, so that a short one does not damage a longer one
+        self.order = sorted(self.replacements, key=len, reverse=True)
 
     def _add(self, values, label: str) -> None:
         number = 0
@@ -45,8 +47,7 @@ class Masker:
                 self.replacements[value] = f"{label}-{number}"
 
     def apply(self, text: str) -> str:
-        """Longer values first, so that a short one does not damage a longer one."""
-        for value in sorted(self.replacements, key=len, reverse=True):
+        for value in self.order:
             if value in text:
                 text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", self.replacements[value], text)
         text = URL.sub(lambda m: m.group() if m.group(1).endswith("anydesk.com") else "<address>", text)
