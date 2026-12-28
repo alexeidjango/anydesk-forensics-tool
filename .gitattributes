@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.cmd eol=crlf
+*.zip binary
+*.xlsx binary
