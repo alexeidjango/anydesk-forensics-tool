@@ -39,7 +39,10 @@ def set_checks(case_dir: Path, checks: list[Check]) -> None:
 
 def _save(case_dir: Path, data: dict) -> None:
     write_json(case_dir / RECORD, data)
-    write_xlsx(case_dir / SPREADSHEET, [_custody_sheet(data), _items_sheet(data), _checks_sheet(data)])
+    try:
+        write_xlsx(case_dir / SPREADSHEET, [_custody_sheet(data), _items_sheet(data), _checks_sheet(data)])
+    except PermissionError:  # Excel locks an open file; custody.json is already saved
+        print(f"  {SPREADSHEET} is open in another program. Close it; it will be updated with the next entry.")
 
 
 def _custody_sheet(data: dict) -> Sheet:

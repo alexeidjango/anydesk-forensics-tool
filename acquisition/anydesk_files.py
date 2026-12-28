@@ -18,3 +18,6 @@ def collect(recorder, scope) -> None:
         for pattern in PATTERNS:
             for path in sorted(folder.glob(pattern)):
                 recorder.copy_file(path, f"evidence/anydesk/{name}/{path.name}")
+        for subfolder in sorted(p for p in folder.iterdir() if p.is_dir()):
+            if any(True for pattern in PATTERNS for _ in subfolder.glob(pattern)):  # e.g. a customised AnyDesk
+                recorder.skip(str(subfolder), "AnyDesk files found in a subfolder, not collected")

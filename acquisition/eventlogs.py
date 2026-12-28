@@ -18,7 +18,7 @@ EVENTS = {
         ("Service Control Manager", (7045,), False),               # service installed
         (EVENTLOG, (104,), False),                                 # log cleared
         ("Microsoft-Windows-Power-Troubleshooter", (1,), False),   # wake
-        ("Microsoft-Windows-Kernel-Power", (42, 107), False),      # sleep, wake
+        ("Microsoft-Windows-Kernel-Power", (42, 107, 506, 507), False),  # sleep, wake
         ("EventLog", (6005, 6006, 6008), False),                   # start, shutdown, unexpected shutdown
         ("Microsoft-Windows-Kernel-General", (1,), False),         # clock changed
     ],

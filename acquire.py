@@ -44,18 +44,24 @@ def ask_system(read) -> tuple[dict, dict] | None:
 
 def ask_scope(system: dict, read) -> Scope | None:
     users = system_info.list_users()
+    others = [u.name for u in users]
     if not users:
-        print("  No Windows user with an AnyDesk folder was found (or the folders are not readable).")
+        print("  WARNING: no Windows user has an AnyDesk folder (deleted, or not readable). Other traces can still exist.")
+        users = system_info.list_users(all_profiles=True)
+    if not users:
+        print("  No Windows user was found.")
         return None
     user = wizard.ask_user(users, read)
     incidents = wizard.ask_incidents(read)
     suspected = wizard.parse_ids(read("  Suspected AnyDesk IDs, separated by commas (Enter = none): "))
     known = wizard.parse_known(read("  Known AnyDesk IDs as ID=name; ID=name (Enter = none): "))
-    return Scope(user, incidents, known, suspected, system["elevated"])
+    return Scope(user, incidents, known, suspected, system["elevated"], [name for name in others if name != user.name])
 
 
 def collect(recorder: Recorder, scope: Scope) -> None:
     """One source that fails must not stop the others."""
+    for name in scope.other_users:
+        recorder.skip(f"AnyDesk folder of Windows user {name}", "not selected by the operator")
     for title, collector in COLLECTORS:
         items, skipped = len(recorder.items), len(recorder.skipped)
         try:
@@ -72,7 +78,7 @@ def scope_as_dict(scope: Scope) -> dict:
     return {"user": {"name": scope.user.name, "sid": scope.user.sid, "path": str(scope.user.path)},
             "incidents": [{"label": i.label, "start": iso(i.start) if i.start else None,
                            "end": iso(i.end) if i.end else None} for i in scope.incidents],
-            "known_ids": scope.known_ids, "suspected_ids": scope.suspected_ids,
+            "known_ids": scope.known_ids, "suspected_ids": scope.suspected_ids, "other_users": scope.other_users,
             "event_interval": {"start": iso(start), "end": iso(end)}}
 
 
@@ -135,11 +141,13 @@ def run(output: Path, read) -> int:
         for problem in result.problems:
             print("   -", problem)
         return 2
-    shutil.rmtree(staging)
     print(f"  Package verified, files: {len(recorder.items)}")
 
     step(6, "HANDOVER")
     hand_over(case_dir, case, system, recorder, digest)
+    shutil.rmtree(staging, ignore_errors=True)  # everything is in the package now
+    if staging.exists():
+        print(f"  Please delete this working folder, it holds a copy of the evidence: {staging}")
     print(f"  Folder: {case_dir}")
     print("  Write this SHA-256 down on paper. It is the independent proof that the package was not changed:")
     print(f"\n  {digest}\n")

@@ -50,7 +50,7 @@ class Recorder:
         try:
             created, modified = file_times(source)
             before = sha256_file(source)
-            shutil.copy2(source, target)
+            shutil.copyfile(source, target)  # content only; the times are in the manifest
             after = sha256_file(source)
         except OSError as error:
             target.unlink(missing_ok=True)
@@ -71,6 +71,7 @@ class Recorder:
         target = self._target(dest)
         full_command = command + [str(target)]
         if self._execute(full_command, source) is None:
+            target.unlink(missing_ok=True)  # the tool may have written a part of the file
             return None
         if not target.is_file():
             self.skip(source, "the command did not create a file")

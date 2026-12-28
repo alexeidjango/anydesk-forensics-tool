@@ -42,8 +42,8 @@ def describe() -> dict:
     }
 
 
-def list_users() -> list[UserProfile]:
-    """Windows users that have an AnyDesk folder."""
+def list_users(all_profiles: bool = False) -> list[UserProfile]:
+    """Windows users that have an AnyDesk folder, or all real users (their SID starts with S-1-5-21)."""
     users = []
     for sid in subkeys(winreg.HKEY_LOCAL_MACHINE, PROFILE_LIST):
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"{PROFILE_LIST}\{sid}") as key:
@@ -52,7 +52,7 @@ def list_users() -> list[UserProfile]:
             except OSError:
                 continue
         try:
-            if (path / "AppData" / "Roaming" / "AnyDesk").is_dir():
+            if all_profiles and sid.startswith("S-1-5-21-") or (path / "AppData" / "Roaming" / "AnyDesk").is_dir():
                 users.append(UserProfile(path.name, sid, path))
         except OSError:
             continue  # another user's folder, not readable without administrator rights

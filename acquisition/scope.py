@@ -1,5 +1,5 @@
 """What the operator asked for. The wizard fills it in, the collectors read it."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -31,6 +31,7 @@ class Scope:
     known_ids: dict[str, str]   # AnyDesk ID -> who the victim says it is
     suspected_ids: list[str]
     elevated: bool              # are we running as administrator?
+    other_users: list[str] = field(default_factory=list)  # they have an AnyDesk folder too, but were not chosen
 
     def event_interval(self) -> tuple[datetime, datetime]:
         """One interval that covers all incidents. It limits only the noisy Windows events."""

@@ -28,6 +28,8 @@ def parse_local(text: str, end_of_day: bool = False, zone: timezone | None = Non
     if not ISO_INPUT.fullmatch(text):
         raise ValueError(f"not an ISO date: {text}")
     moment = datetime.fromisoformat(text)
+    if not 2000 <= moment.year <= 2100:  # surely a typing error
+        raise ValueError(f"impossible year: {text}")
     if len(text) == 10 and end_of_day:
         moment += timedelta(hours=23, minutes=59, seconds=59)
     return moment.replace(tzinfo=zone) if zone else moment.astimezone()
