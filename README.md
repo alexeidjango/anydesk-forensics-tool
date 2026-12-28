@@ -98,7 +98,7 @@ have for the time:
 | Level | Source | What it shows |
 |---|---|---|
 | 1 | `ad.trace` | a session with start and end, to the second |
-| 2 | connection and transfer logs | a connection or a transfer, to the minute |
+| 2 | connection and transfer logs | a connection, a refused request or a transfer, to the minute |
 | 3 | prefetch, UserAssist, event 4688 | AnyDesk ran, but not that anybody was connected |
 | 4 | installation, registry, file times | AnyDesk was present |
 | 5 | nothing | only the statement |

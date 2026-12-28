@@ -200,7 +200,11 @@ def integrity_section(verification: Verification) -> list[str]:
              f"   package.zip SHA-256 now:      {verification.actual or 'missing'}",
              f"   Files that match the manifest: {good} of {len(verification.checks)}",
              f"   Result: {success if verification.ok else 'FAILED'}"]
-    return lines + [f"     - {problem}" for problem in verification.problems]
+    lines += [f"     - {problem}" for problem in verification.problems]
+    if not verification.in_custody:
+        lines.append("   WARNING: NOT compared with the hash from the acquisition, because custody.json is missing, damaged "
+                     "or has no acquisition entry.")
+    return lines
 
 
 def write_csv(path: Path, report: Report, mask) -> None:

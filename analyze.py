@@ -65,8 +65,8 @@ def analyse(case_dir: Path, work_dir: Path, args) -> int:
         print(f"  {package.PACKAGE} was not found in {case_dir}")
         return 2
     entries = custody_entries(case_dir)
+    package.compare_with_custody(result, entries or [])
     if entries is not None:
-        package.compare_with_custody(result, entries)
         custody.set_checks(case_dir, result.checks)
     add_custody(case_dir, args, "received and verified", result, "Integrity check: " + ("OK" if result.ok else "FAILED"))
     output = case_dir / f"analysis-{datetime.now():%Y-%m-%d-%H%M%S-%f}"

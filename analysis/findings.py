@@ -60,8 +60,11 @@ def build(evidence: Evidence, incident: Incident, show=utc_text) -> list[Finding
             findings.append(_transfers(session))
     attached = [id(e) for s in evidence.sessions for e in s.second_log + s.transfers + s.confirmations]
     loose = [e for e in in_window(evidence, incident, "connection", "transfer") if id(e) not in attached]
+    refused = [e for e in in_window(evidence, incident, "rejected") if id(e) not in attached]
     findings += [Finding(f"A connection or transfer is recorded at {show(event.time)}, without a matching session: "
                          f"{event.text}.", [event.source], "None.", NO_SESSION) for event in loose]
+    findings += [Finding(f"A rejected connection request is recorded at {show(event.time)}: {event.text}.",
+                         [event.source], "None.", REJECTED) for event in refused]
     runs = [e for e in in_window(evidence, incident, "run") if id(e) not in attached]
     if runs:
         findings.append(_runs(runs, show))

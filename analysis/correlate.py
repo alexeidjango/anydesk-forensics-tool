@@ -42,8 +42,9 @@ def _is_during(event: Event, session: Session) -> bool:
 
 
 def _attach_connection(evidence: Evidence, event: Event) -> None:
-    """One line of connection_trace.txt belongs to one session: the one that started closest to it."""
+    """One line of connection_trace.txt belongs to one session: the closest one that has no line yet."""
     possible = [s for s in evidence.sessions if _is_during(event, s) and _same_connection(event, s)]
+    possible = [s for s in possible if not s.second_log] or possible
     if possible:
         session = min(possible, key=lambda s: abs(s.start - event.time))
         session.second_log.append(event)
@@ -90,7 +91,7 @@ def anchor_level(evidence: Evidence, incident: Incident) -> int:
     """The best source for placing AnyDesk activity inside the window: 1 is the best, 5 means none."""
     if any(position(s, incident) != "outside" for s in evidence.sessions):
         return 1
-    if in_window(evidence, incident, "connection", "transfer"):
+    if in_window(evidence, incident, "connection", "rejected", "transfer"):
         return 2
     if in_window(evidence, incident, "run"):
         return 3

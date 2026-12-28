@@ -58,6 +58,7 @@ class Verification:
     typed: bool = False  # was the handwritten hash compared too?
     expected: str = ""
     actual: str = ""
+    in_custody: bool = False  # was there a hash from the acquisition to compare with?
     checks: list[Check] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
 
@@ -124,6 +125,7 @@ def verify(case_dir: Path, work_dir: Path, written_hash: str | None = None) -> V
 def compare_with_custody(result: Verification, entries: list[dict]) -> None:
     """The first custody entry holds the hash from the acquisition. package.sha256 alone is easy to replace."""
     acquired = next((e["sha256"] for e in entries if e["action"] == "acquired"), None)
+    result.in_custody = bool(acquired)
     if acquired and result.actual and acquired != result.actual:
         result.package_ok = False
         result.problems.append(f"{PACKAGE} does not match the hash in the chain of custody")
