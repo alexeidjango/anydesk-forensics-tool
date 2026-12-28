@@ -131,10 +131,19 @@ def full_timeline(evidence: Evidence, incidents: list[Incident]) -> list[Event]:
     return sorted(events, key=lambda e: e.time)
 
 
-def window_timeline(evidence: Evidence, incident: Incident, windows: list[Incident]) -> tuple[list[Event], int]:
-    """Events for the report, and how many context events were left out because nothing of AnyDesk is near them."""
-    events = [e for e in full_timeline(evidence, windows) if incident.contains(e.time)]
+def without_noise(events: list[Event]) -> tuple[list[Event], int]:
+    """Keeps AnyDesk events, and Windows or browser events close to them. Also returns how many were left out."""
     activity = [e.time for e in events if e.kind not in CONTEXT or e.data.get("related")]
     shown = [e for e in events if e.kind not in CONTEXT or e.data.get("related")
              or any(abs(e.time - moment) <= NEAR for moment in activity)]
     return shown, len(events) - len(shown)
+
+
+def csv_timeline(evidence: Evidence, incidents: list[Incident]) -> tuple[list[Event], int]:
+    """Events for timeline.csv: the whole recorded period, not only the incident windows."""
+    return without_noise(full_timeline(evidence, incidents))
+
+
+def window_timeline(evidence: Evidence, incident: Incident, windows: list[Incident]) -> tuple[list[Event], int]:
+    """Events for the report: only those inside one incident window."""
+    return without_noise([e for e in full_timeline(evidence, windows) if incident.contains(e.time)])

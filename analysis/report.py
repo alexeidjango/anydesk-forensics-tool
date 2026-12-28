@@ -142,10 +142,14 @@ class Report:
             if not events:
                 self.add("     No AnyDesk events in this window.")
             if hidden:
-                self.add(f"     ({hidden} more events in this window, not close to AnyDesk activity: see timeline.csv)")
+                self.add(f"     ({hidden} more events in this window, not close to AnyDesk activity: see the logs in the package)")
             if level > 1:
                 self._nearest(incident)
             self.add("")
+        events, hidden = correlate.csv_timeline(self.evidence, self.windows)
+        self.add(f"   timeline.csv has {len(events)} events from the whole recorded period, not only from the incident windows.",
+                 f"   Left out of it: {hidden} Windows and browser events more than 30 minutes away from any AnyDesk activity.",
+                 "   They are still in the package.", "")
 
     def _nearest(self, incident: Incident) -> None:
         before = [s for s in self.evidence.sessions if incident.start and s.start < incident.start]
@@ -200,11 +204,11 @@ def integrity_section(verification: Verification) -> list[str]:
 
 
 def write_csv(path: Path, report: Report, mask) -> None:
-    """Every event we may show. utf-8-sig lets Excel recognise the encoding."""
+    """AnyDesk events from the whole period, and other events close to them. utf-8-sig lets Excel recognise the encoding."""
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         writer.writerow(["time", "utc", "session", "kind", "text", "source"])
-        for e in correlate.full_timeline(report.evidence, report.windows):
+        for e in correlate.csv_timeline(report.evidence, report.windows)[0]:
             sessions = " ".join(f"S{s.number}" for s in report.evidence.sessions
                                 if s.start <= e.time <= correlate.last_moment(s))
             writer.writerow([report.show(e.time, e.precise), e.time.strftime("%Y-%m-%dT%H:%M:%SZ"), sessions, e.kind,
