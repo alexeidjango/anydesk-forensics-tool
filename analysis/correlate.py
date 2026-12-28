@@ -9,7 +9,7 @@ SIGNS = ("presence", "run", "connection", "rejected", "transfer")  # AnyDesk was
 CONTEXT = ("logon", "power", "clock", "service", "application", "browser")
 
 ANCHORS = {
-    1: "AnyDesk session logs (start and end, to the second)",
+    1: "AnyDesk session logs (to the second; the end may be missing)",
     2: "AnyDesk connection or transfer log (to the minute, no end)",
     3: "Program start times only (AnyDesk ran; a connection is not shown)",
     4: "AnyDesk was present; only outer limits in time",

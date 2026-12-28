@@ -149,7 +149,8 @@ class Report:
         events, hidden = correlate.csv_timeline(self.evidence, self.windows)
         self.add(f"   timeline.csv has {len(events)} events from the whole recorded period, not only from the incident windows.",
                  f"   Left out of it: {hidden} Windows and browser events more than 30 minutes away from any AnyDesk activity.",
-                 "   They are still in the package.", "")
+                 "   Browser history outside the incident windows is private, so it is left out too, unless it is about AnyDesk.",
+                 "   Everything is still in the package.", "")
 
     def _nearest(self, incident: Incident) -> None:
         before = [s for s in self.evidence.sessions if incident.start and s.start < incident.start]
@@ -199,7 +200,7 @@ def integrity_section(verification: Verification) -> list[str]:
              f"   package.zip SHA-256 expected: {verification.expected or 'missing'}",
              f"   package.zip SHA-256 now:      {verification.actual or 'missing'}",
              f"   Files that match the manifest: {good} of {len(verification.checks)}",
-             f"   Result: {success if verification.ok else 'FAILED'}"]
+             f"   Result: {success if verification.ok else 'FAILED (check F0)'}"]
     lines += [f"     - {problem}" for problem in verification.problems]
     if not verification.in_custody:
         lines.append("   WARNING: NOT compared with the hash from the acquisition, because custody.json is missing, damaged "

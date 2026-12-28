@@ -11,6 +11,7 @@ from .xlsx import Sheet, write_xlsx
 
 RECORD = "custody.json"
 SPREADSHEET = "custody.xlsx"
+FIELDS = {"no", "time", "person", "role", "action", "item", "location", "size", "sha256", "note"}  # of one entry
 
 
 def create(case_dir: Path, header: dict, items: list[Item]) -> None:

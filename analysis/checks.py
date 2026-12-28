@@ -97,7 +97,7 @@ def late_start(evidence: Evidence, incidents: list[Incident], show) -> list[Flag
         flags.append(Flag("F2", "MEDIUM" if matters else "INFO", "Log starts later than AnyDesk itself",
                           f"The first AnyDesk file in this folder is from {show(min(created))}, but {main_log} starts at "
                           f"{show(min(times))}."
-                          + (" Part of an incident window is not covered by this log." if matters else ""),
+                          + (" Part of the examined period is not covered by this log." if matters else ""),
                           "The older part was possibly deleted.",
                           "AnyDesk shortens its own logs (rotation).", min(times)))
     return flags

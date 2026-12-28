@@ -8,6 +8,7 @@ from .model import Event, Session, Trace, TraceLine
 # level, date and time, process, pid, thread, sometimes one more number, component - message
 LINE = re.compile(r"^\s*(?:info|auth|warning|error|debug|fatal)\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})"
                   r"\s+\S+\s+(\d+)\s+\d+(?:\s+\d+)?\s+(\S+) - (.*)$")
+CUT_LINE = re.compile(r"^\s*\w+\s+\d{4}-\d{2}")  # starts like a log line, but the rest is missing or damaged
 DECORATION = re.compile(r"^[\s*]*$|^\s*\d+ times: ")  # banners, and "the last line was repeated 9 times"
 STARTUP = "* AnyDesk Windows Startup *"
 INCOMING = re.compile(r"Incoming session request: (.*) \((\d+)\)\s*$")
@@ -27,7 +28,7 @@ def parse_trace(path: Path, name: str) -> Trace:
             continue
         match = LINE.match(raw)
         if not match:
-            if trace.lines and raw.startswith((" ", "\t")):  # a long message continues on the next line
+            if trace.lines and raw.startswith((" ", "\t")) and not CUT_LINE.match(raw):  # a long message continues on the next line
                 trace.lines[-1].message += " " + raw.strip()
             else:
                 trace.unreadable += 1

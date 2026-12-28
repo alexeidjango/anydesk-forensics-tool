@@ -6,10 +6,11 @@ from .eventlogs import is_person
 from .model import Evidence, Incident
 
 URL = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://\S+|(?<=Visited )\S+")
-PROFILE = re.compile(r"(\\Users\\)[^\\\s]+", re.I)
+PROFILE = re.compile(r"(\\Users\\)(?:[^\\/:*?\"<>|\n]+(?=\\)|[^\\\s]+)", re.I)  # a profile name can contain spaces
 SID = re.compile(r"S-1-5-21[-\d]+")
-OWN_WORDS = ("known", "user", "unknown", "incoming", "outgoing", "anydesk")  # the report itself uses them
+OWN_WORDS = ("known", "user", "unknown", "incoming", "outgoing", "anydesk", "anydesk.exe")  # the report itself uses them
 IP = re.compile(r"\b\d{1,3}(\.\d{1,3}){3}\b")
+IPV6 = re.compile(r"(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:)+(?::[0-9a-f]{1,4})+)(?![\w:])", re.I)
 LONG_NUMBER = re.compile(r"\b\d{9,10}\b")  # any AnyDesk ID that is left
 
 
@@ -54,9 +55,9 @@ class Masker:
         for value in self.order:
             if value in text:
                 text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", self.replacements[value], text)
-        text = URL.sub(lambda m: m.group() if is_anydesk(m.group()) else "<address>", text)
+        text = URL.sub(lambda m: re.split(r"[?#]", m.group())[0] if is_anydesk(m.group()) else "<address>", text)
         text = SID.sub("<sid>", PROFILE.sub(r"\1<account>", text))
-        return LONG_NUMBER.sub("ID-?", IP.sub("<ip>", text))
+        return LONG_NUMBER.sub("ID-?", IP.sub("<ip>", IPV6.sub("<ip>", text)))
 
 
 def hide_people(case: dict, incidents: list[Incident], entries: list[dict]) -> None:

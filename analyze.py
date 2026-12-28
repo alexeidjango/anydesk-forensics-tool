@@ -9,6 +9,7 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import common  # first, because it checks the Python version
 from analysis import correlate, evidence as evidence_loader
 from analysis.masking import Masker, hide_people
 from analysis.model import Evidence, Incident
@@ -44,8 +45,9 @@ def choose_incidents(evidence: Evidence, args) -> list[Incident]:
 def custody_entries(case_dir: Path) -> list[dict] | None:
     """None if custody.json is missing or damaged."""
     try:
-        return custody.load(case_dir)["entries"]
-    except (OSError, ValueError, KeyError, TypeError):
+        entries = custody.load(case_dir)["entries"]
+        return entries if all(custody.FIELDS <= entry.keys() for entry in entries) else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
@@ -89,6 +91,10 @@ def analyse(case_dir: Path, work_dir: Path, args) -> int:
 
     print("[3/5] Choosing the time anchor")
     incidents = choose_incidents(evidence, args)
+    entries = custody_entries(case_dir) or []
+    mask = Masker(evidence).apply if args.mask else (lambda text: text)
+    if args.mask:
+        hide_people(evidence.case, incidents, entries)
     for incident in incidents:
         print(f"  {incident.label}: level {correlate.anchor_level(evidence, incident)}")
 
@@ -97,16 +103,19 @@ def analyse(case_dir: Path, work_dir: Path, args) -> int:
     print(f"  Sessions: {len(evidence.sessions)}, other events: {len(evidence.events)}")
 
     print("[5/5] Checks and report")
-    entries = custody_entries(case_dir) or []
-    mask = Masker(evidence).apply if args.mask else (lambda text: text)
-    if args.mask:
-        hide_people(evidence.case, incidents, entries)
     report = Report(evidence, incidents, result, entries)
     (output / "report.txt").write_text(mask(report.render()), encoding="utf-8")
     write_csv(output / "timeline.csv", report, mask)
     add_custody(case_dir, args, "analysed", result, f"Report in {output.name}. The package was not changed.")
     print(f"  Report: {output / 'report.txt'}")
     return 0
+
+
+def ask(question: str) -> str:
+    try:
+        return input(question).strip() or "not given"
+    except EOFError:  # started by a script, nobody can answer
+        return "not given"
 
 
 def main(argv=None) -> int:
@@ -122,8 +131,8 @@ def main(argv=None) -> int:
     if not args.case.is_dir():
         print(f"Case folder not found: {args.case}")
         return 2
-    args.person = args.person or input("Your name: ").strip() or "not given"
-    args.role = args.role or input("Your role: ").strip() or "not given"
+    args.person = args.person or ask("Your name: ")
+    args.role = args.role or ask("Your role: ")
     with tempfile.TemporaryDirectory() as folder:  # the zip itself is never changed
         return analyse(args.case, Path(folder), args)
 

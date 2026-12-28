@@ -103,6 +103,8 @@ def verify(case_dir: Path, work_dir: Path, written_hash: str | None = None) -> V
         result.expected = (seal_file.read_text(encoding="ascii", errors="replace").split() or [""])[0].lower()
     else:
         result.problems.append(f"{SEAL} is missing")
+    if seal_file.is_file() and not result.expected:
+        result.problems.append(f"{SEAL} is empty")
     result.package_ok = result.expected == result.actual
     if result.expected and not result.package_ok:
         result.problems.append(f"{PACKAGE} does not match {SEAL}")

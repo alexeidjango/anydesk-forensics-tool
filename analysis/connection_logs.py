@@ -31,10 +31,15 @@ def parse_connections(path: Path, source: str) -> tuple[list[Event], int]:
             unreadable += 1
             continue
         direction, time, accepted, alias, remote_id = match.groups()
+        try:
+            moment = _time(time)
+        except ValueError:  # an impossible date, e.g. month 13
+            unreadable += 1
+            continue
         rejected = accepted.upper() == "REJECTED"
         answer = "request rejected" if rejected else f"accepted by: {accepted}"
         data = {"direction": direction.lower(), "accepted": accepted, "alias": alias, "remote_id": remote_id}
-        events.append(Event(_time(time), f"{direction} connection, ID {remote_id} ({alias}), {answer}",
+        events.append(Event(moment, f"{direction} connection, ID {remote_id} ({alias}), {answer}",
                             f"{source}:{number}", "rejected" if rejected else "connection", data, precise=False))
     return events, unreadable
 
@@ -59,6 +64,11 @@ def parse_transfers(path: Path, source: str) -> tuple[list[Event], int]:
         if not match:
             unreadable += 1
             continue
+        try:
+            moment = _time(match.group())
+        except ValueError:
+            unreadable += 1
+            continue
         text, data = _transfer(line)
-        events.append(Event(_time(match.group()), text, f"{source}:{number}", "transfer", data, precise=False))
+        events.append(Event(moment, text, f"{source}:{number}", "transfer", data, precise=False))
     return events, unreadable

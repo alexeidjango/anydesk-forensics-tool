@@ -5,7 +5,7 @@ The tool does not choose between the explanations. The conclusion is written by 
 from dataclasses import dataclass
 
 from .checks import utc_text
-from .correlate import SIGNS, id_note, in_window, position
+from .correlate import SIGNS, id_note, in_window, last_moment, position
 from .model import Event, Evidence, Incident, Session
 
 INCOMING = [
@@ -57,7 +57,7 @@ def build(evidence: Evidence, incident: Incident, show=utc_text) -> list[Finding
     for session in sessions:
         findings.append(_session(evidence, session, show))
         if session.transfers:
-            findings.append(_transfers(session))
+            findings.append(_transfers(evidence, session))
     attached = [id(e) for s in evidence.sessions for e in s.second_log + s.transfers + s.confirmations]
     loose = [e for e in in_window(evidence, incident, "connection", "transfer") if id(e) not in attached]
     refused = [e for e in in_window(evidence, incident, "rejected") if id(e) not in attached]
@@ -94,11 +94,17 @@ def _session(evidence: Evidence, session: Session, show) -> Finding:
     return Finding(text, sources, confirmation, explanations)
 
 
-def _transfers(session: Session) -> Finding:
+def _transfers(evidence: Evidence, session: Session) -> Finding:
+    first_minute = session.start.replace(second=0, microsecond=0)  # the transfer log stores only minutes
+    during = all(first_minute <= e.time <= last_moment(session) for e in session.transfers)
+    shared = any(e is other for s in evidence.sessions if s is not session for other in s.transfers for e in session.transfers)
     names = {way: sorted({e.data["file"] for e in session.transfers if e.data.get("direction") == way})
              for way in ("received", "sent")}
     parts = [f"Files {way}: {', '.join(files)}." for way, files in names.items() if files]
-    return Finding(f"During S{session.number}, {len(session.transfers)} file transfer record(s) were written. "
+    if shared:
+        parts.append("Some of these records fit another session too.")
+    return Finding(f"During {'' if during else 'or close to '}S{session.number}, {len(session.transfers)} file transfer "
+                   "record(s) were written. "
                    + " ".join(parts + ["'Received' means: came to the examined computer."] if parts else []),
                    sorted({e.source for e in session.transfers}),
                    "The records show a transfer, not whether a file was opened or used.", TRANSFER)
