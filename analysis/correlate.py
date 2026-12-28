@@ -26,14 +26,13 @@ def confirm_sessions(evidence: Evidence) -> None:
     for event in evidence.events:
         if event.kind in ("connection", "rejected"):
             _attach_connection(evidence, event)
+        elif event.kind == "transfer":
+            _attach_transfer(evidence, event)
     for session in evidence.sessions:
         for event in evidence.events:
             near_start = abs(event.time - session.start) <= TOLERANCE
-            during = _is_during(event, session)
             if event.kind == "run" and near_start:
                 session.confirmations.append(event)
-            elif event.kind == "transfer" and (during or session.start <= event.time < _open_until(evidence, session)):
-                session.transfers.append(event)
         session.ambiguous = any(other is not session and other.start <= last_moment(session)
                                 and session.start <= last_moment(other) for other in evidence.sessions)
 
@@ -49,6 +48,16 @@ def _attach_connection(evidence: Evidence, event: Event) -> None:
         session = min(possible, key=lambda s: abs(s.start - event.time))
         session.second_log.append(event)
         session.accepted = event.data["accepted"]
+
+
+def _attach_transfer(evidence: Evidence, event: Event) -> None:
+    """Prefer the sessions that were open at that time; otherwise take the closest one within the tolerance."""
+    inside = [s for s in evidence.sessions
+              if s.start.replace(second=0, microsecond=0) <= event.time <= max(last_moment(s), _open_until(evidence, s))]
+    near = [s for s in evidence.sessions if _is_during(event, s)]
+    closest = [min(near, key=lambda s: min(abs(s.start - event.time), abs(last_moment(s) - event.time)))] if near else []
+    for session in inside or closest:
+        session.transfers.append(event)
 
 
 def _open_until(evidence: Evidence, session: Session) -> datetime:

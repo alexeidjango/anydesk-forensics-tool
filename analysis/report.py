@@ -1,5 +1,6 @@
 """Writes the analysis report (plain text) and the timeline (CSV)."""
 import csv
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -26,6 +27,11 @@ LIMITS = [
     "Event 4688 (process start) is usually switched off in Windows, so its absence says nothing.",
     "Other sources to consider: disk image, memory, router and provider logs, records of AnyDesk, the user's phone.",
 ]
+
+
+def shorten(text: str) -> str:
+    """Web addresses can carry very long parameters. The full text is in timeline.csv."""
+    return re.sub(r"\?\S{60,}", "?...", text)
 
 
 class Report:
@@ -132,7 +138,7 @@ class Report:
             for e in events:
                 active = "".join(f"S{s.number} " for s in self.evidence.sessions
                                  if s.start <= e.time <= correlate.last_moment(s))
-                self.add(f"     {self.show(e.time, e.precise):<19}  {active:<6} {e.text}  [{e.source}]")
+                self.add(f"     {self.show(e.time, e.precise):<19}  {active:<6} {shorten(e.text)}  [{e.source}]")
             if not events:
                 self.add("     No AnyDesk events in this window.")
             if hidden:

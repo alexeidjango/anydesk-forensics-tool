@@ -24,6 +24,7 @@ SIMPLE = {
     ("EventLog", 6008): ("power", "The previous shutdown was unexpected"),
     ("Microsoft-Windows-Kernel-General", 1): ("clock", "System clock was changed"),
 }
+SERVICE_SIDS = ("S-1-5-18", "S-1-5-19", "S-1-5-20")  # the names of these accounts depend on the language of Windows
 SERVICE_ACCOUNTS = ("SYSTEM", "LOCAL SERVICE", "NETWORK SERVICE", "ANONYMOUS LOGON", "-", "")
 
 
@@ -60,7 +61,7 @@ def _describe(log: str, provider: str, number: int, data: dict) -> tuple[str, st
         return ("run", f"Process started: {program}") if "anydesk" in program.lower() else None
     if provider == AUDIT and number in (4624, 4625, 4672):
         account = data.get("TargetUserName") or data.get("SubjectUserName") or ""
-        if not is_person(account):
+        if not is_person(account) or (data.get("TargetUserSid") or data.get("SubjectUserSid")) in SERVICE_SIDS:
             return None
         action = {4624: "Logon", 4625: "FAILED logon", 4672: "Logon with administrator rights"}[number]
         return "logon", f"{action}: {account}" + (f" (type {data['LogonType']})" if "LogonType" in data else "")

@@ -46,7 +46,7 @@ class Masker:
     def _add(self, values, label: str) -> None:
         number = 0
         for value in values:
-            if value and value not in self.replacements and value.lower() not in OWN_WORDS:
+            if value and value != "-" and value not in self.replacements and value.lower() not in OWN_WORDS:
                 number += 1
                 self.replacements[value] = f"{label}-{number}"
 
