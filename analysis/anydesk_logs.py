@@ -88,7 +88,7 @@ def _add_detail(open_sessions: dict[int, Session], line: TraceLine) -> None:
 
 
 def extract_details(trace: Trace) -> list[Event]:
-    """The service log also stores the exact moment of acceptance and the address of the other side."""
+    """More facts about a connection: address of the other side, moment of acceptance, use of the clipboard."""
     events = []
     for line in trace.lines:
         source = f"{trace.name}:{line.number}"
@@ -98,6 +98,8 @@ def extract_details(trace: Trace) -> list[Event]:
                                 source, "detail"))
         elif line.component == "app.session" and line.message.endswith(ACCEPTED):
             events.append(Event(line.time, "Connection accepted by the local user", source, "detail"))
+        elif line.component == "app.ctrl_clip_comp" and line.message.startswith("Got a text offer"):
+            events.append(Event(line.time, "Clipboard text was offered (this does not show that it was pasted)", source, "detail"))
     return events
 
 
