@@ -82,4 +82,5 @@ def extract_transfers(trace: Trace) -> list[Event]:
     """Lines that clearly speak about files being sent or received."""
     return [Event(line.time, f"File transfer: {line.message}", f"{trace.name}:{line.number}", "transfer")
             for line in trace.lines
-            if line.component.startswith("app.") and TRANSFER.search(line.message)]
+            if line.component.startswith("app.") and "permissions" not in line.message
+            and TRANSFER.search(line.message)]
