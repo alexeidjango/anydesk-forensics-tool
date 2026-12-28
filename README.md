@@ -26,13 +26,13 @@ Windows OS* (Thantilage et al., Forensic Science International: Digital Investig
  +-----------------------------+                    +------------------------------+
 ```
 
-## Try it with the samples
+## Try it with the demo cases
 
 Python 3.11 or newer is needed. Nothing has to be installed.
 
 ```
-python3 analyze.py samples/clean
-python3 analyze.py samples/wiped
+python3 analyze.py demo/clean
+python3 analyze.py demo/wiped
 ```
 
 Both cases are invented. In the second one the AnyDesk logs were emptied after the session. Every run adds a folder

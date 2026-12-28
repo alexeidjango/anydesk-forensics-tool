@@ -12,7 +12,7 @@ from analysis.model import Incident
 from common import custody, package
 from common.times import FILETIME_START
 
-SAMPLES = Path(__file__).resolve().parent.parent / "samples"
+DEMO = Path(__file__).resolve().parent.parent / "demo"
 WINDOW = Incident("sample", datetime(2026, 12, 18, 11, tzinfo=timezone.utc), datetime(2026, 12, 18, 17, tzinfo=timezone.utc))
 
 
@@ -23,16 +23,16 @@ class ToolTests(unittest.TestCase):
         self.folder = Path(temporary.name)
 
     def copy_sample(self, name: str) -> Path:
-        return Path(shutil.copytree(SAMPLES / name, self.folder / name))
+        return Path(shutil.copytree(DEMO / name, self.folder / name))
 
     def load_sample(self, name: str):
-        package.verify(SAMPLES / name, self.folder / "work")
+        package.verify(DEMO / name, self.folder / "work")
         loaded = evidence.load(self.folder / "work")
         correlate.confirm_sessions(loaded)
         return loaded
 
     def test_1_untouched_package_passes(self):
-        self.assertTrue(package.verify(SAMPLES / "clean", self.folder / "work").ok)
+        self.assertTrue(package.verify(DEMO / "clean", self.folder / "work").ok)
 
     def test_2_one_changed_byte_is_found(self):
         case = self.copy_sample("clean")
