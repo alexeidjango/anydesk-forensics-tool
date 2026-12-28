@@ -4,12 +4,12 @@ Every function gets 'read', normally the built-in input(). Tests and rehearsals 
 """
 import os
 import re
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
-from .scope import Incident, UserProfile
+from common.times import parse_local
 
-TIME_FORM = re.compile(r"\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?")
+from .scope import Incident, UserProfile
 
 CASE_QUESTIONS = [
     ("number", "Case number (letters, digits, - _ .)"),
@@ -47,23 +47,13 @@ def ask_case(read=input) -> dict:
     return case
 
 
-def parse_time(text: str, end_of_day: bool = False) -> datetime:
-    """ISO date, with or without time, in the local time of this computer."""
-    if not TIME_FORM.fullmatch(text):
-        raise ValueError(text)
-    moment = datetime.fromisoformat(text)
-    if len(text) == 10 and end_of_day:
-        moment += timedelta(hours=23, minutes=59, seconds=59)
-    return moment.astimezone()
-
-
 def ask_time(prompt: str, end_of_day: bool, read=input) -> datetime | None:
     while True:
         text = read(f"  {prompt}: ").strip()
         if not text:
             return None
         try:
-            return parse_time(text, end_of_day)
+            return parse_local(text, end_of_day)
         except ValueError:
             print("    Use 2026-12-20 or 2026-12-20 15:00, or press Enter to leave it open.")
 

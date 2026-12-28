@@ -49,7 +49,9 @@ def empty_logs(evidence: Evidence, show) -> list[Flag]:
     found = []
     for folder, main_log in FOLDERS.items():
         files = _anydesk_items(evidence, folder)
-        if files and main_log not in files:
+        # the portable version has no service, so it has no service log either
+        expected = files and (main_log == SESSION_LOG or "service.conf" in files)
+        if expected and main_log not in files:
             found.append(f"{main_log} is missing although other AnyDesk files exist in the same folder")
         for name, item in files.items():
             if name in (main_log, *SHORT_LOGS) and item["size"] == 0:

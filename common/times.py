@@ -2,6 +2,7 @@
 import re
 from datetime import datetime, timedelta, timezone
 
+ISO_INPUT = re.compile(r"\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?")
 FILETIME_START = datetime(1601, 1, 1, tzinfo=timezone.utc)
 
 
@@ -20,6 +21,16 @@ def parse_iso(text: str) -> datetime:
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     return moment.astimezone(timezone.utc)
+
+
+def parse_local(text: str, end_of_day: bool = False, zone: timezone | None = None) -> datetime:
+    """A date typed by a person, with or without time. Without 'zone' it is the local time of this computer."""
+    if not ISO_INPUT.fullmatch(text):
+        raise ValueError(f"not an ISO date: {text}")
+    moment = datetime.fromisoformat(text)
+    if len(text) == 10 and end_of_day:
+        moment += timedelta(hours=23, minutes=59, seconds=59)
+    return moment.replace(tzinfo=zone) if zone else moment.astimezone()
 
 
 def from_timestamp(seconds: float) -> datetime:

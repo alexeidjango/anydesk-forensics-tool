@@ -1,0 +1,53 @@
+"""Replaces personal data in the output, so that a real case can be shown to others."""
+import re
+
+from .eventlogs import is_person
+from .model import Evidence
+
+URL = re.compile(r"https?://([^/\s,\"]+)[^\s,\"]*")
+IP = re.compile(r"\b\d{1,3}(\.\d{1,3}){3}\b")
+LONG_NUMBER = re.compile(r"\b\d{9,10}\b")  # any AnyDesk ID that is left
+
+
+class Masker:
+    def __init__(self, evidence: Evidence):
+        self.replacements: dict[str, str] = {}
+        ids, aliases, accounts, texts = [], [], [], []
+        for session in evidence.sessions:
+            ids.append(session.remote_id)
+            aliases.append(session.alias)
+        for event in evidence.events:
+            data = event.data
+            if event.kind == "connection":
+                ids.append(data["remote_id"])
+                aliases.append(data["alias"])
+            elif event.kind == "logon":
+                accounts += [data.get(k, "") for k in ("TargetUserName", "SubjectUserName") if is_person(data.get(k, ""))]
+            elif event.kind == "transfer":
+                texts.append(event.text.removeprefix("File transfer: "))
+            elif event.kind == "browser":
+                texts.append(data.get("file"))  # page titles are never written to the output
+        scope = evidence.case.get("scope", {})
+        ids += [*scope.get("known_ids", {}), *scope.get("suspected_ids", [])]
+        aliases += scope.get("known_ids", {}).values()
+        accounts.insert(0, scope.get("user", {}).get("name"))
+        self._add(ids, "ID")
+        self._add(aliases, "ALIAS")
+        self._add(accounts, "ACCOUNT")
+        self._add([evidence.case.get("system", {}).get("computer")], "COMPUTER")
+        self._add(texts, "DETAILS")
+
+    def _add(self, values, label: str) -> None:
+        number = 0
+        for value in values:
+            if value and value not in self.replacements:
+                number += 1
+                self.replacements[value] = f"{label}-{number}"
+
+    def apply(self, text: str) -> str:
+        """Longer values first, so that a short one does not damage a longer one."""
+        for value in sorted(self.replacements, key=len, reverse=True):
+            if value in text:
+                text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", self.replacements[value], text)
+        text = URL.sub(lambda m: m.group() if m.group(1).endswith("anydesk.com") else "<address>", text)
+        return LONG_NUMBER.sub("ID-?", IP.sub("<ip>", text))
