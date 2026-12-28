@@ -1,0 +1,85 @@
+"""AnyDesk trace logs (ad.trace, ad_svc.trace): lines and sessions. AnyDesk writes these times in UTC."""
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from .model import Event, Session, Trace, TraceLine
+
+# level, date and time, process, pid, thread, sometimes one more number, component - message
+LINE = re.compile(r"^\s*(?:info|warning|error|debug|fatal)\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})"
+                  r"\s+\S+\s+(\d+)\s+\d+(?:\s+\d+)?\s+(\S+) - (.*)$")
+DECORATION = re.compile(r"^[\s*]*$|^\s*\d+ times: ")  # banners, and "the last line was repeated 9 times"
+STARTUP = "* AnyDesk Windows Startup *"
+INCOMING = re.compile(r"Incoming session request: (.*) \((\d+)\)\s*$")
+OUTGOING = re.compile(r'Connecting to "(\d+)"|Sending a connection request for address (\d+)')
+TRANSFER = re.compile(r"preparing files|(download|upload)(ing|ed)? (of )?files?\b"
+                      r"|file transfer (started|finished|completed?)|(sending|receiving|transferring) files?\b", re.I)
+SESSION_PARTS = ("app.backend_session", "app.frontend_session")  # incoming, outgoing
+NEAR = timedelta(seconds=60)
+
+
+def parse_trace(path: Path, name: str) -> Trace:
+    trace = Trace(name, [], 0, False)
+    for number, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if DECORATION.match(raw):
+            continue
+        match = LINE.match(raw)
+        if not match:
+            if trace.lines and raw.startswith((" ", "\t")):  # a long message continues on the next line
+                trace.lines[-1].message += " " + raw.strip()
+            else:
+                trace.unreadable += 1
+            continue
+        time, pid, component, message = match.groups()
+        moment = datetime.strptime(time, "%Y-%m-%d %H:%M:%S.%f").replace(tzinfo=timezone.utc)
+        trace.lines.append(TraceLine(number, moment, int(pid), component, message.strip()))
+        trace.has_startup = trace.has_startup or message.strip() == STARTUP
+    return trace
+
+
+def extract_sessions(trace: Trace) -> list[Session]:
+    """A session belongs to one AnyDesk process, so lines are connected through the process number (pid)."""
+    sessions: list[Session] = []
+    open_sessions: dict[int, Session] = {}
+    called: list[tuple[datetime, str]] = []  # IDs this computer tried to reach
+    for line in trace.lines:
+        outgoing = OUTGOING.search(line.message)
+        if outgoing:
+            called.append((line.time, outgoing.group(1) or outgoing.group(2)))
+        if line.component not in SESSION_PARTS:
+            continue
+        incoming = INCOMING.search(line.message)
+        source = f"{trace.name}:{line.number}"
+        if incoming:
+            session = Session("incoming", line.time, None, incoming.group(2), incoming.group(1).strip() or None, source)
+        elif line.component == "app.frontend_session" and line.message == "Requesting session.":
+            session = Session("outgoing", line.time, None, None, None, source)
+        else:
+            if line.pid in open_sessions:
+                _add_detail(open_sessions, line)
+            continue
+        sessions.append(session)
+        open_sessions[line.pid] = session
+    for session in sessions:
+        if session.direction == "outgoing":
+            near = [(abs(time - session.start), number) for time, number in called if abs(time - session.start) <= NEAR]
+            session.remote_id = min(near)[1] if near else None
+    return sessions
+
+
+def _add_detail(open_sessions: dict[int, Session], line: TraceLine) -> None:
+    session = open_sessions[line.pid]
+    if line.message.startswith("Remote OS:"):
+        session.remote_os = line.message.removeprefix("Remote OS:").split(",")[0].strip()
+    elif line.message.startswith("Remote version:"):
+        session.remote_version = line.message.removeprefix("Remote version:").strip()
+    elif line.message == "Session stopped.":
+        session.end = line.time
+        del open_sessions[line.pid]
+
+
+def extract_transfers(trace: Trace) -> list[Event]:
+    """Lines that clearly speak about files being sent or received."""
+    return [Event(line.time, f"File transfer: {line.message}", f"{trace.name}:{line.number}", "transfer")
+            for line in trace.lines
+            if line.component.startswith("app.") and TRANSFER.search(line.message)]
