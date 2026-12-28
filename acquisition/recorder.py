@@ -15,7 +15,10 @@ def decode(raw: bytes) -> str:
         return raw[2:].decode("utf-16-le", errors="replace")
     if raw[1:2] == b"\x00":
         return raw.decode("utf-16-le", errors="replace")
-    return raw.decode("utf-8", errors="replace")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("oem" if os.name == "nt" else "latin-1", errors="replace")
 
 
 def file_times(path: Path) -> tuple[str, str]:
