@@ -23,19 +23,32 @@ def last_moment(session: Session) -> datetime:
 
 def confirm_sessions(evidence: Evidence) -> None:
     """Attach to every session the records that support it."""
+    for event in evidence.events:
+        if event.kind in ("connection", "rejected"):
+            _attach_connection(evidence, event)
     for session in evidence.sessions:
         for event in evidence.events:
             near_start = abs(event.time - session.start) <= TOLERANCE
-            during = session.start - TOLERANCE <= event.time <= last_moment(session) + TOLERANCE
-            if event.kind in ("connection", "rejected") and during and _same_connection(event, session):
-                session.second_log.append(event)
-                session.accepted = event.data["accepted"]
-            elif event.kind == "run" and near_start:
+            during = _is_during(event, session)
+            if event.kind == "run" and near_start:
                 session.confirmations.append(event)
             elif event.kind == "transfer" and (during or session.start <= event.time < _open_until(evidence, session)):
                 session.transfers.append(event)
         session.ambiguous = any(other is not session and other.start <= last_moment(session)
                                 and session.start <= last_moment(other) for other in evidence.sessions)
+
+
+def _is_during(event: Event, session: Session) -> bool:
+    return session.start - TOLERANCE <= event.time <= last_moment(session) + TOLERANCE
+
+
+def _attach_connection(evidence: Evidence, event: Event) -> None:
+    """One line of connection_trace.txt belongs to one session: the one that started closest to it."""
+    possible = [s for s in evidence.sessions if _is_during(event, s) and _same_connection(event, s)]
+    if possible:
+        session = min(possible, key=lambda s: abs(s.start - event.time))
+        session.second_log.append(event)
+        session.accepted = event.data["accepted"]
 
 
 def _open_until(evidence: Evidence, session: Session) -> datetime:

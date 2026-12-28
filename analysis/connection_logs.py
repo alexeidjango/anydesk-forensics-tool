@@ -39,6 +39,19 @@ def parse_connections(path: Path, source: str) -> tuple[list[Event], int]:
     return events, unreadable
 
 
+def _transfer(line: str) -> tuple[str, dict]:
+    """File Manager<TAB>time<TAB>finish<TAB>upload<TAB>'name' (~38 B out of 38 B). Upload means: out of this computer."""
+    fields = [field.strip() for field in line.split("\t")]
+    name = re.match(r"'(.*)' \((.*)\)$", fields[-1])
+    if len(fields) != 5 or not name or fields[3] not in ("download", "upload"):
+        text = " ".join(TIME.sub("", line).split())
+        return f"File transfer: {text}", {}
+    direction = "received" if fields[3] == "download" else "sent"
+    state = {"start": "started", "finish": "finished"}.get(fields[2], fields[2])
+    return (f"File {direction}: {name.group(1)} ({state}, {name.group(2)})",
+            {"direction": direction, "state": state, "file": name.group(1)})
+
+
 def parse_transfers(path: Path, source: str) -> tuple[list[Event], int]:
     events, unreadable = [], 0
     for number, line in enumerate(read_lines(path), 1):
@@ -46,7 +59,6 @@ def parse_transfers(path: Path, source: str) -> tuple[list[Event], int]:
         if not match:
             unreadable += 1
             continue
-        text = " ".join(line.replace(match.group(), "").split())
-        events.append(Event(_time(match.group()), f"File transfer: {text}", f"{source}:{number}", "transfer",
-                            {"detail": text}, precise=False))
+        text, data = _transfer(line)
+        events.append(Event(_time(match.group()), text, f"{source}:{number}", "transfer", data, precise=False))
     return events, unreadable

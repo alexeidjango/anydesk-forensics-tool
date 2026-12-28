@@ -92,7 +92,11 @@ def _session(evidence: Evidence, session: Session, show) -> Finding:
 
 
 def _transfers(session: Session) -> Finding:
-    return Finding(f"During S{session.number}, {len(session.transfers)} file transfer record(s) were written.",
+    names = {way: sorted({e.data["file"] for e in session.transfers if e.data.get("direction") == way})
+             for way in ("received", "sent")}
+    parts = [f"Files {way}: {', '.join(files)}." for way, files in names.items() if files]
+    return Finding(f"During S{session.number}, {len(session.transfers)} file transfer record(s) were written. "
+                   + " ".join(parts + ["'Received' means: came to the examined computer."] if parts else []),
                    sorted({e.source for e in session.transfers}),
                    "The records show a transfer, not whether a file was opened or used.", TRANSFER)
 

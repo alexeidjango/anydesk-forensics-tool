@@ -51,7 +51,7 @@ def _load_anydesk(evidence: Evidence, path: Path, name: str, opened: dict) -> No
         trace = anydesk_logs.parse_trace(path, name)
         evidence.traces[name] = trace
         evidence.sessions += anydesk_logs.extract_sessions(trace, opened.setdefault(name.removesuffix(".old"), {}))
-        evidence.events += anydesk_logs.extract_transfers(trace)
+        evidence.events += anydesk_logs.extract_transfers(trace) + anydesk_logs.extract_details(trace)
         unreadable = trace.unreadable
     elif path.name == "connection_trace.txt":
         events, unreadable = connection_logs.parse_connections(path, name)

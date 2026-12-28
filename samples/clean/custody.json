@@ -9,14 +9,14 @@
   "entries": [
     {
       "no": 1,
-      "time": "2026-12-28T19:48:09Z",
+      "time": "2026-12-28T19:57:32Z",
       "person": "Sample Operator",
       "role": "First responder",
       "action": "acquired",
       "item": "package.zip",
       "location": "USB-01",
-      "size": 6672,
-      "sha256": "71c8300f677c212d9e69ef90632b4ebc0eb39a69cebb7e5b71910ec6f118db21",
+      "size": 6946,
+      "sha256": "382b62326f9dd75af4bfb335c2604fdc04bb888cdd12210c195ab20df4be4f7b",
       "note": "Sample case with invented data"
     }
   ],
@@ -79,8 +79,8 @@
     },
     {
       "path": "evidence/anydesk/programdata/ad_svc.trace",
-      "sha256": "692a9ec893859bff9c2de48f4fa115f6b513cbb641f62e52e225eb6e7482e4e8",
-      "size": 21085,
+      "sha256": "380aa2ca533360e0f4fe2087e15cd018b1f91c95e55888de0b273cb9c9de212d",
+      "size": 21921,
       "source": "C:\\ProgramData\\AnyDesk\\ad_svc.trace",
       "method": "file copy",
       "kind": "original",
@@ -93,8 +93,8 @@
     },
     {
       "path": "evidence/anydesk/programdata/connection_trace.txt",
-      "sha256": "082ddad1ce7470c49084875ae15ecf5f4084b457e01e07c2bb51e397d6671e17",
-      "size": 336,
+      "sha256": "c49b2cb574b8836c98427e975e0d20cc7b39788ddb74d00f467bff36b80a713e",
+      "size": 364,
       "source": "C:\\ProgramData\\AnyDesk\\connection_trace.txt",
       "method": "file copy",
       "kind": "original",
@@ -107,8 +107,8 @@
     },
     {
       "path": "evidence/anydesk/programdata/file_transfer_trace.txt",
-      "sha256": "6c764f774bc04c80be2656a972f58678106be7194004e592b468250bca556fc8",
-      "size": 190,
+      "sha256": "bf850f40931d8018daa7d3d856fc50cbcbc2ff2804d4ff80e7f47acef5320f77",
+      "size": 678,
       "source": "C:\\ProgramData\\AnyDesk\\file_transfer_trace.txt",
       "method": "file copy",
       "kind": "original",

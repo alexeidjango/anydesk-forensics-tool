@@ -28,7 +28,7 @@ class Masker:
             elif event.kind == "logon":
                 accounts += [data.get(k, "") for k in ("TargetUserName", "SubjectUserName") if is_person(data.get(k, ""))]
             elif event.kind == "transfer":
-                texts.append(event.text.removeprefix("File transfer: "))
+                texts.append(data.get("file") or event.text.removeprefix("File transfer: "))
             elif event.kind == "browser":
                 texts.append(data.get("file"))  # page titles are never written to the output
         scope = evidence.case.get("scope", {})

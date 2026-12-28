@@ -6,15 +6,17 @@ from pathlib import Path
 from .model import Event, Session, Trace, TraceLine
 
 # level, date and time, process, pid, thread, sometimes one more number, component - message
-LINE = re.compile(r"^\s*(?:info|warning|error|debug|fatal)\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})"
+LINE = re.compile(r"^\s*(?:info|auth|warning|error|debug|fatal)\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})"
                   r"\s+\S+\s+(\d+)\s+\d+(?:\s+\d+)?\s+(\S+) - (.*)$")
 DECORATION = re.compile(r"^[\s*]*$|^\s*\d+ times: ")  # banners, and "the last line was repeated 9 times"
 STARTUP = "* AnyDesk Windows Startup *"
 INCOMING = re.compile(r"Incoming session request: (.*) \((\d+)\)\s*$")
 OUTGOING = re.compile(r'Connecting to "(\d+)"|Sending a connection request for address (\d+)')
 TRANSFER = re.compile(r"preparing files|(download|upload)(ing|ed)? (of )?files?\b"
-                      r"|file transfer (started|finished|completed?)|(sending|receiving|transferring) files?\b", re.I)
+                      r"|^download (started|finished)|file transfer (started|finished|completed?)|(sending|receiving|transferring) files?\b", re.I)
 SESSION_PARTS = ("app.backend_session", "app.frontend_session")  # incoming, outgoing
+LOGGED_IN = re.compile(r"Logged in from (\S+):\d+ on relay")
+ACCEPTED = "Authenticated by local user."
 NEAR = timedelta(seconds=60)
 
 
@@ -83,6 +85,20 @@ def _add_detail(open_sessions: dict[int, Session], line: TraceLine) -> None:
     elif line.message == "Session stopped.":
         session.end = line.time
         del open_sessions[line.pid]
+
+
+def extract_details(trace: Trace) -> list[Event]:
+    """The service log also stores the exact moment of acceptance and the address of the other side."""
+    events = []
+    for line in trace.lines:
+        source = f"{trace.name}:{line.number}"
+        address = LOGGED_IN.search(line.message)
+        if address and line.component == "anynet.any_socket":
+            events.append(Event(line.time, f"The other side logged in from {address.group(1)} (as seen by the AnyDesk server)",
+                                source, "detail"))
+        elif line.component == "app.session" and line.message.endswith(ACCEPTED):
+            events.append(Event(line.time, "Connection accepted by the local user", source, "detail"))
+    return events
 
 
 def extract_transfers(trace: Trace) -> list[Event]:
