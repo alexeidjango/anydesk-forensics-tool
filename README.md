@@ -121,6 +121,7 @@ list. The conclusion is left empty, because it is written by a person.
 - Reading `.evtx` files and registry hives directly, or comparing our results with a second tool.
 - `reg save` writes a new file, so it is not identical to the hive on the disk, and deleted entries may be lost.
 - ShellBags are inside the saved hives but are not analysed.
+- USB device history is inside the saved hives but is not analysed. File copies to or from USB drives are not detected.
 - Times are shown in one UTC offset, the one at acquisition. Events from the other half of the year (daylight saving) differ by an hour.
 - Other remote access programs, for example TeamViewer.
 - Digital signature and encryption of the package.
