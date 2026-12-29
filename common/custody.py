@@ -54,7 +54,7 @@ def _custody_sheet(data: dict) -> Sheet:
             ["Computer:", header.get("computer", "")],
             ["Time:", f"UTC. Time zone of the computer: {header.get('time_zone', '')}"],
             ["Custodian:", header.get("custodian", "")],
-            ["Note:", "This file is rebuilt by the program. Add entries with custody.py, not here."],
+            ["Note:", "This file is rebuilt by the program. Add entries with record_custody.py, not here."],
             [],
             ["No.", "Date", "Time", "Person", "Role", "Action", "Item (file)", "Location", "Size (bytes)", "SHA-256",
              "Note"]]

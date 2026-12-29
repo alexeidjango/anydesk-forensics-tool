@@ -1,4 +1,4 @@
-"""Adds a handover to the chain of custody by hand.  Usage:  python3 custody.py CASE_FOLDER"""
+"""Adds a handover to the chain of custody by hand.  Usage:  python3 record_custody.py CASE_FOLDER"""
 import sys
 from pathlib import Path
 

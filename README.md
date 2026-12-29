@@ -81,7 +81,7 @@ CASE-1/
 ```
 
 Write the hash of `package.zip` down on paper. Somebody who changes the package can also change `package.sha256`, but not your
-paper. Check it with `--hash`. To add a handover by hand, run `python3 custody.py CASE-1`.
+paper. Check it with `--hash`. To add a handover by hand, run `python3 record_custody.py CASE-1`.
 
 ## Analysis
 
