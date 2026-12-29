@@ -1,6 +1,6 @@
 """AnyDesk acquisition: collects evidence on a running Windows computer and documents every step.
 
-Usage (as administrator):  python acquire.py [--output FOLDER] [--answers FILE]
+Usage (as administrator):  python acquire.py [--output FOLDER] [--anydesk-only] [--answers FILE]
 """
 import argparse
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 from acquisition import system_info, wizard
 from acquisition.collectors import anydesk_files, browser, eventlogs, prefetch, registry
 from acquisition.recorder import Recorder
-from acquisition.scope import Scope
+from acquisition.scope import NOT_ANYDESK, Scope
 from common import VERSION, custody, package
 from common.times import iso, utc_now
 
@@ -24,6 +24,7 @@ COLLECTORS = [
     ("Registry", registry.collect),
     ("Browser history", browser.collect),
 ]
+PRIVATE = ("Windows event logs", "Browser history")  # --anydesk-only leaves these out, and the full registry hives
 
 
 def step(number: int, title: str) -> None:
@@ -43,7 +44,7 @@ def ask_system(read) -> tuple[dict, dict] | None:
     return system, wizard.ask_clock(read)
 
 
-def ask_scope(system: dict, read) -> Scope | None:
+def ask_scope(system: dict, read, anydesk_only: bool = False) -> Scope | None:
     users = system_info.list_users()
     others = [u.name for u in users]
     if not users:
@@ -56,7 +57,8 @@ def ask_scope(system: dict, read) -> Scope | None:
     incidents = wizard.ask_incidents(read)
     suspected = wizard.parse_ids(read("  Suspected AnyDesk IDs, separated by commas (Enter = none): "))
     known = wizard.parse_known(read("  Known AnyDesk IDs as ID=name; ID=name (Enter = none): "))
-    return Scope(user, incidents, known, suspected, system["elevated"], [name for name in others if name != user.name])
+    return Scope(user, incidents, known, suspected, system["elevated"], [name for name in others if name != user.name],
+                 anydesk_only)
 
 
 def collect(recorder: Recorder, scope: Scope) -> None:
@@ -66,7 +68,10 @@ def collect(recorder: Recorder, scope: Scope) -> None:
     for title, collector in COLLECTORS:
         items, skipped = len(recorder.items), len(recorder.skipped)
         try:
-            collector(recorder, scope)
+            if scope.anydesk_only and title in PRIVATE:
+                recorder.skip(title, NOT_ANYDESK)
+            else:
+                collector(recorder, scope)
         except Exception as error:
             recorder.skip(title, f"unexpected error: {error!r}")
         print(f"  {title}: files collected: {len(recorder.items) - items}")
@@ -80,6 +85,7 @@ def scope_as_dict(scope: Scope) -> dict:
             "incidents": [{"label": i.label, "start": iso(i.start) if i.start else None,
                            "end": iso(i.end) if i.end else None} for i in scope.incidents],
             "known_ids": scope.known_ids, "suspected_ids": scope.suspected_ids, "other_users": scope.other_users,
+            "anydesk_only": scope.anydesk_only,
             "event_interval": {"start": iso(start), "end": iso(end)}}
 
 
@@ -93,7 +99,7 @@ def hand_over(case_dir: Path, case: dict, system: dict, recorder: Recorder, dige
                       note=f"Reason: {case['reason']}. Authorised by: {case['authorisation']}")
 
 
-def run(output: Path, read) -> int:
+def run(output: Path, read, anydesk_only: bool = False) -> int:
     print(f"AnyDesk acquisition {VERSION}. Nothing is collected before you confirm it.")
     step(1, "CASE")
     case = wizard.ask_case(read)
@@ -111,10 +117,12 @@ def run(output: Path, read) -> int:
         return 1
     system, clock = answer
     step(3, "SCOPE")
-    scope = ask_scope(system, read)
+    scope = ask_scope(system, read, anydesk_only)
     if scope is None:
         return 2
-    print("  Sources: " + ", ".join(title for title, _ in COLLECTORS))
+    print("  Sources: " + ", ".join(title for title, _ in COLLECTORS if not (anydesk_only and title in PRIVATE)))
+    if anydesk_only:
+        print("  Only AnyDesk traces: no browser history, no Windows event logs, no full registry hives.")
     if not wizard.ask_yes("Start?", read):
         print("  Stopped. Nothing was collected.")
         return 1
@@ -160,6 +168,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Collect AnyDesk evidence on Windows and document every step.")
     parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parent / "cases",
                         help="folder for cases (default: 'cases' next to this program)")
+    parser.add_argument("--anydesk-only", action="store_true",
+                        help="leave out browser history, Windows event logs and full registry hives")
     parser.add_argument("--answers", type=Path, help="JSON list of answers, for rehearsals")
     args = parser.parse_args(argv)
     if sys.platform != "win32":
@@ -174,7 +184,7 @@ def main(argv=None) -> int:
             print(prompt + answer)
             return answer
     try:
-        return run(args.output, read)
+        return run(args.output, read, args.anydesk_only)
     except (KeyboardInterrupt, EOFError):
         print("\nStopped by the operator.")
         return 1

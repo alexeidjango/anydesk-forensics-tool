@@ -60,6 +60,13 @@ with two dots (`..`) to the file `python3xx._pth`. `run_acquire.cmd` then uses i
 
 Originals are kept so that anybody can repeat our steps or use other tools on them.
 
+### Only AnyDesk traces
+
+`run_acquire_anydesk_only.cmd` (or `python acquire.py --anydesk-only`) is for cases where the owner agrees only to a small
+collection. It takes the prefetch files, logs and settings of AnyDesk, and the relevant registry keys. It leaves out the browser
+history, the Windows event logs and the full registry hives, and the report lists them as skipped. The registry keys still
+include UserAssist, a list of programs that the user started. With fewer sources, fewer things can be confirmed.
+
 ### What is not collected, and why
 
 - **SAM and SECURITY registry hives.** They hold password hashes and stored secrets, and the SYSTEM hive holds the key to them.

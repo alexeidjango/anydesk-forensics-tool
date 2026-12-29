@@ -8,6 +8,8 @@ import json
 from common.package import LIVE_EXPORT
 from common.times import from_filetime, iso
 
+from ..scope import NOT_ANYDESK
+
 try:
     import winreg
 except ImportError:  # not on Windows; the module can still be imported for tests
@@ -61,7 +63,9 @@ def collect(recorder, scope) -> None:
     hives = {"SYSTEM": r"HKLM\SYSTEM", "SOFTWARE": r"HKLM\SOFTWARE",
              "NTUSER": rf"HKU\{sid}", "UsrClass": rf"HKU\{sid}_Classes"}
     for name, key in hives.items():
-        if scope.elevated:
+        if scope.anydesk_only:
+            recorder.skip(f"{name} hive", NOT_ANYDESK)
+        elif scope.elevated:
             recorder.run_to_file(["reg", "save", key], f"evidence/registry/original/{name}.hiv", f"{name} hive ({key})")
         else:
             recorder.skip(f"{name} hive", "administrator rights are needed")
