@@ -120,6 +120,20 @@ time anchor, and connect the other sources around it. The code that records, pac
 on AnyDesk. To support another program, for example TeamViewer, you add what to collect, a parser for its logs, and its
 checks. A future version could describe the traces to collect in a structured file.
 
+## Add your own collector
+
+A collector is a file with one function, `collect(recorder, scope)`. `acquisition/collectors/example.py` is a small working
+example that the tool does not use. Try it alone on Windows: `python -m acquisition.collectors.example`
+
+1. Copy `example.py` in the same folder and give it a new name.
+2. Change what it collects. Save files only through the recorder, so that every file is hashed, logged and listed in the
+   manifest: `copy_file` for a file, `run_to_file` for a Windows tool that writes a file, `save_bytes` for data read in Python.
+   If something cannot be collected, call `recorder.skip` with the reason.
+3. In `acquire.py`, import the new file and add one line to `COLLECTORS`.
+
+The new files are then in the package and in the manifest. To see them in the timeline and the findings, the analysis also needs
+a parser for them (see `analysis/evidence.py`).
+
 ## Limits and ideas for further development
 
 - **Browsers:** only Chrome and Edge. Firefox, Brave, Opera and Vivaldi are reported as "found, not collected". Brave, Opera and
