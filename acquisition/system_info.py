@@ -5,7 +5,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-from .registry import subkeys, winreg
+from .collectors.registry import subkeys, winreg
 from .scope import UserProfile
 
 TIME_ZONE = r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation"

@@ -9,7 +9,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from acquisition import anydesk_files, browser, eventlogs, prefetch, registry, system_info, wizard
+from acquisition import system_info, wizard
+from acquisition.collectors import anydesk_files, browser, eventlogs, prefetch, registry
 from acquisition.recorder import Recorder
 from acquisition.scope import Scope
 from common import VERSION, custody, package
