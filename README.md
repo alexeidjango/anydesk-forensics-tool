@@ -113,6 +113,13 @@ Every warning comes with an innocent explanation.
 **Findings, explanations, conclusion.** The tool writes what the records say and offers possible explanations from a fixed
 list. The conclusion is left empty, because it is written by a person.
 
+## More than AnyDesk
+
+The tool is built for AnyDesk, but the approach is general: collect the traces of one program, document every step, find a
+time anchor, and connect the other sources around it. The code that records, packages and tracks the evidence does not depend
+on AnyDesk. To support another program, for example TeamViewer, you add what to collect, a parser for its logs, and its
+checks. A future version could describe the traces to collect in a structured file.
+
 ## Limits and ideas for further development
 
 - **Browsers:** only Chrome and Edge. Firefox, Brave, Opera and Vivaldi are reported as "found, not collected". Brave, Opera and
